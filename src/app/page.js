@@ -27,6 +27,9 @@ export default function Home() {
 
       const res = await fetch("/api/analyze", {
         method: "POST",
+        headers: {
+          "Content-Type": "application/json", // ✅ IMPORTANT FIX
+        },
         body: JSON.stringify({ url, user_uuid: uuid }),
       });
 
@@ -88,7 +91,7 @@ export default function Home() {
               AI Analysis
             </h2>
 
-            <div className="text-gray-700 whitespace-pre-wrap leading-relaxed space-y-2">
+            <div className="text-gray-700 whitespace-pre-wrap leading-relaxed">
               {result.analysis}
             </div>
 

@@ -1,58 +1,77 @@
-import puppeteer from "puppeteer";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 
 export async function POST(req) {
   try {
-    const { url } = await req.json();
+    const body = await req.json();
+    const url = body.url;
 
-    // Scrape website
-    const browser = await puppeteer.launch({ headless: true });
-    const page = await browser.newPage();
-    await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
+    // ✅ Validate input
+    if (!url) {
+      return Response.json({
+        success: false,
+        error: "URL is required",
+      });
+    }
 
-    const headings = await page.$$eval("h1,h2,h3", els =>
-      els.map(el => el.innerText)
-    );
-
-    const buttons = await page.$$eval("button", els =>
-      els.map(el => el.innerText)
-    );
-
-    await browser.close();
-
-    // AI Analysis
+    // ✅ Better structured prompt
     const prompt = `
-You are a CRO expert.
-Headings:
-${headings.join("\n")}
+You are a CRO (Conversion Rate Optimization) expert.
 
-Buttons:
-${buttons.join("\n")}
-analyse the website and take into account human buying phychology and give responce
-Give:
-- 3 problems
-- 3 improvements
-- 2 better headlines
-- 2 better CTAs
-RESPONCE FORMAT: very concice , just tell what to improve no long explanations, dont use irrelevant symbols
+Analyze this website based on this URL:
+${url}
+
+Respond in this exact format:
+
+Problems:
+- ...
+- ...
+- ...
+
+Improvements:
+- ...
+- ...
+- ...
+
+Better Headlines:
+- ...
+- ...
+
+Better CTAs:
+- ...
+- ...
+final responce output: be very very concise focus on providing suggestions only dont put irrevelant things in answer
 `;
 
     const model = genAI.getGenerativeModel({
       model: "models/gemini-2.5-flash",
     });
 
-    const resultAI = await model.generateContent(prompt);
+    const result = await model.generateContent(prompt);
 
-    const analysis =
-      resultAI.response.candidates?.[0]?.content?.parts?.[0]?.text ||
-      "No response";
+    // ✅ Safe extraction
+    const text =
+      result?.response?.candidates?.[0]?.content?.parts?.[0]?.text;
 
-    return Response.json({ success: true, analysis });
+    if (!text) {
+      return Response.json({
+        success: false,
+        error: "AI did not return a response",
+      });
+    }
 
-  } catch (e) {
-    console.error(e);
-    return Response.json({ success: false, error: e.message });
+    return Response.json({
+      success: true,
+      analysis: text,
+    });
+
+  } catch (error) {
+    console.error("API ERROR:", error);
+
+    return Response.json({
+      success: false,
+      error: "Server error. Please try again.",
+    });
   }
 }
